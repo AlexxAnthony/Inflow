@@ -1,0 +1,43 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: "17"}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.11"}
+      - run: pip install -e ".[dev]"
+      - run: ruff check src tests scripts
+      - run: pytest -q
+
+  # Deploys the bundle to Databricks on every push to main once you add two repo secrets:
+  #   DATABRICKS_HOST  e.g. https://adb-1234567890123456.7.azuredatabricks.net
+  #   DATABRICKS_TOKEN a personal access token (or switch to OIDC / service principal later)
+  deploy:
+    needs: test
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    env:
+      DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST }}
+      DATABRICKS_TOKEN: ${{ secrets.DATABRICKS_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.11"}
+      - uses: databricks/setup-cli@main
+      - name: Skip if secrets are not configured
+        id: check
+        run: echo "ready=${{ env.DATABRICKS_HOST != '' }}" >> "$GITHUB_OUTPUT"
+      - if: steps.check.outputs.ready == 'true'
+        run: |
+          pip install build
+          databricks bundle validate -t prod
+          databricks bundle deploy -t prod

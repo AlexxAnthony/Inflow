@@ -1,0 +1,81 @@
+resources:
+  jobs:
+
+    # Run once: create schemas/volumes, generate two years of history, build every layer
+    inflow_backfill:
+      name: inflow_backfill
+      environments:
+        - environment_key: default
+          spec:
+            client: "2"
+            dependencies:
+              - ../dist/*.whl
+      tasks:
+        - task_key: setup
+          environment_key: default
+          python_wheel_task:
+            package_name: inflow
+            entry_point: inflow_setup
+            parameters: ["--catalog", "${var.catalog}"]
+        - task_key: generate_history
+          depends_on: [{task_key: setup}]
+          environment_key: default
+          python_wheel_task:
+            package_name: inflow
+            entry_point: inflow_generate
+            parameters: ["--out", "/Volumes/${var.catalog}/landing/raw", "--mode", "backfill"]
+        - task_key: ingest_bronze
+          depends_on: [{task_key: generate_history}]
+          environment_key: default
+          python_wheel_task: {package_name: inflow, entry_point: inflow_ingest_bronze,
+                              parameters: ["--catalog", "${var.catalog}"]}
+        - task_key: build_silver
+          depends_on: [{task_key: ingest_bronze}]
+          environment_key: default
+          python_wheel_task: {package_name: inflow, entry_point: inflow_build_silver,
+                              parameters: ["--catalog", "${var.catalog}"]}
+        - task_key: build_gold
+          depends_on: [{task_key: build_silver}]
+          environment_key: default
+          python_wheel_task: {package_name: inflow, entry_point: inflow_build_gold,
+                              parameters: ["--catalog", "${var.catalog}"]}
+
+    # Daily: a new day of files "arrives", then only the new data flows through
+    inflow_daily:
+      name: inflow_daily
+      schedule:
+        quartz_cron_expression: "0 30 6 * * ?"
+        timezone_id: Europe/London
+        pause_status: PAUSED   # unpause when you want it running; keeps costs at zero by default
+      email_notifications:
+        on_failure: ["${workspace.current_user.userName}"]
+      max_concurrent_runs: 1
+      environments:
+        - environment_key: default
+          spec:
+            client: "2"
+            dependencies:
+              - ../dist/*.whl
+      tasks:
+        - task_key: new_day_of_data
+          environment_key: default
+          python_wheel_task:
+            package_name: inflow
+            entry_point: inflow_generate
+            parameters: ["--out", "/Volumes/${var.catalog}/landing/raw", "--mode", "next_day"]
+        - task_key: ingest_bronze
+          depends_on: [{task_key: new_day_of_data}]
+          environment_key: default
+          python_wheel_task: {package_name: inflow, entry_point: inflow_ingest_bronze,
+                              parameters: ["--catalog", "${var.catalog}"]}
+        - task_key: build_silver
+          depends_on: [{task_key: ingest_bronze}]
+          environment_key: default
+          max_retries: 1
+          python_wheel_task: {package_name: inflow, entry_point: inflow_build_silver,
+                              parameters: ["--catalog", "${var.catalog}"]}
+        - task_key: build_gold
+          depends_on: [{task_key: build_silver}]
+          environment_key: default
+          python_wheel_task: {package_name: inflow, entry_point: inflow_build_gold,
+                              parameters: ["--catalog", "${var.catalog}"]}

@@ -1,0 +1,36 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "inflow"
+version = "0.1.0"
+description = "Fund marketing performance lakehouse on Azure Databricks"
+requires-python = ">=3.10"
+dependencies = ["numpy>=1.24", "pandas>=2.0"]
+
+[project.optional-dependencies]
+dev = ["pyspark==4.0.1", "pytest>=8", "ruff>=0.6", "build"]
+
+# Entry points used by python_wheel_task in resources/inflow_jobs.yml
+[project.scripts]
+inflow_generate = "inflow.jobs.generate_data:main"
+inflow_setup = "inflow.jobs.databricks_jobs:setup"
+inflow_ingest_bronze = "inflow.jobs.databricks_jobs:ingest_bronze"
+inflow_build_silver = "inflow.jobs.databricks_jobs:build_silver"
+inflow_build_gold = "inflow.jobs.databricks_jobs:build_gold"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+ignore = ["E731"]

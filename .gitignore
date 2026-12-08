@@ -1,0 +1,12 @@
+data/
+dist/
+build/
+*.egg-info/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.databricks/
+.venv/
+spark-warehouse/
+metastore_db/
+derby.log
