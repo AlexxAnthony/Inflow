@@ -9,6 +9,7 @@ resources:
           spec:
             client: "2"
             dependencies:
+              - numpy<2
               - ../dist/*.whl
       tasks:
         - task_key: setup
@@ -55,6 +56,7 @@ resources:
           spec:
             client: "2"
             dependencies:
+              - numpy<2
               - ../dist/*.whl
       tasks:
         - task_key: new_day_of_data

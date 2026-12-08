@@ -4,13 +4,13 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "inflow"
-version = "0.1.0"
+version = "0.1.1"
 description = "Fund marketing performance lakehouse on Azure Databricks"
 requires-python = ">=3.10"
-dependencies = ["numpy>=1.24", "pandas>=2.0"]
+dependencies = []  # numpy and pandas come pre-installed on Databricks; never override them
 
 [project.optional-dependencies]
-dev = ["pyspark==4.0.1", "pytest>=8", "ruff>=0.6", "build"]
+dev = ["numpy>=1.24", "pandas>=2.0", "pyspark==4.0.1", "pytest>=8", "ruff>=0.6", "build"]
 
 # Entry points used by python_wheel_task in resources/inflow_jobs.yml
 [project.scripts]

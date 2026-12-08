@@ -23,12 +23,12 @@ targets:
     mode: development
     default: true
     workspace:
-      host: https://adb-REPLACE_ME.azuredatabricks.net
+      host: https://adb-7405614696093331.11.azuredatabricks.net
 
   prod:
     mode: production
     workspace:
-      host: https://adb-REPLACE_ME.azuredatabricks.net
+      host: https://adb-7405614696093331.11.azuredatabricks.net
       root_path: /Workspace/Users/${workspace.current_user.userName}/.bundle/${bundle.name}/${bundle.target}
     permissions:
       - user_name: ${workspace.current_user.userName}
