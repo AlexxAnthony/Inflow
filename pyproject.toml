@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "inflow"
-version = "0.1.1"
+version = "0.1.2"
 description = "Fund marketing performance lakehouse on Azure Databricks"
 requires-python = ">=3.10"
 dependencies = []  # numpy and pandas come pre-installed on Databricks; never override them

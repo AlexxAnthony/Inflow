@@ -63,6 +63,17 @@ def setup():
 
 
 # --------------------------------------------------------------------------
+def _rows_ingested(query) -> str:
+    """Rows the finished availableNow stream wrote, or '?' if progress isn't available."""
+    try:
+        total = 0
+        for p in query.recentProgress:
+            total += p["numInputRows"] if isinstance(p, dict) else p.numInputRows
+        return f"{total:,}"
+    except Exception:  # noqa: BLE001 - progress reporting must never fail the load
+        return "?"
+
+
 def ingest_bronze():
     a = _args()
     spark = _spark()
@@ -87,7 +98,7 @@ def ingest_bronze():
              .trigger(availableNow=True)
              .toTable(table(BRONZE, src)))
         q.awaitTermination()
-        print(f"bronze.{src}: up to date")
+        print(f"bronze.{src}: {_rows_ingested(q)} new rows")
 
 
 # --------------------------------------------------------------------------

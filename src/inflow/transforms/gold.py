@@ -151,8 +151,20 @@ def mmm_weekly(ads: DataFrame, tx: DataFrame, events: DataFrame, market: DataFra
         "gross_subscriptions_gbp", "gross_redemptions_gbp", "net_flows_gbp", "n_subscriptions",
         "email_sends", "email_clicks", "organic_direct_sessions"]
     end = F.date_add("week_start", 6)
-    return (out.fillna(0, subset=fill_cols)
-               .withColumn("total_paid_spend_gbp", sum(F.col(f"spend_{c}") for c in PAID_CHANNELS))
+    money_cols = [f"spend_{c}" for c in PAID_CHANNELS] + [
+        "gross_subscriptions_gbp", "gross_redemptions_gbp", "net_flows_gbp"]
+    # The newest week is usually still in progress; flag it so models can drop it.
+    last_day = tx.agg(F.max("trade_date").alias("__last_day"))
+    out = (out.crossJoin(last_day)
+              .withColumn("days_in_week",
+                          F.least(F.lit(7), F.datediff("__last_day", "week_start") + 1).cast("int"))
+              .withColumn("is_complete_week", (F.col("days_in_week") == 7).cast("int"))
+              .drop("__last_day"))
+    out = out.fillna(0, subset=fill_cols)
+    out = out.select(*[F.round(c, 2).alias(c) if c in money_cols else F.col(c) for c in out.columns])
+    return (out
+               .withColumn("total_paid_spend_gbp",
+                           F.round(sum(F.col(f"spend_{c}") for c in PAID_CHANNELS), 2))
                .withColumn("isa_season", (is_isa_season(F.col("week_start")) | is_isa_season(end)).cast("int"))
                .withColumn("isa_deadline_weeks", (((F.month(end) == 3) & (F.dayofmonth(end) >= 10)) |
                                                   ((F.month("week_start") == 4) & (F.dayofmonth("week_start") <= 5))

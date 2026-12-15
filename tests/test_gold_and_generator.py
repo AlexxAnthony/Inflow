@@ -43,6 +43,9 @@ def test_mmm_weekly_spend_reconciles_to_ads(spark):
     assert rows[1].net_flows_gbp == -400.0
     assert rows[1].market_return_week == pytest.approx(0.02)
     assert rows[0].isa_season == 0 and rows[1].isa_season == 1
+    # last trade is Tue 14 Jan, so the second week holds only 2 days so far
+    assert [r.days_in_week for r in rows] == [7, 2]
+    assert [r.is_complete_week for r in rows] == [1, 0]
 
 
 def test_generator_is_deterministic_per_day():

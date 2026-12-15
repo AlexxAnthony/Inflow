@@ -5,8 +5,8 @@
 Inflow is an end-to-end lakehouse for the marketing team of a UK asset manager that sells funds
 through financial advisers. It brings ad platform spend, email marketing, website behaviour,
 adviser CRM changes, dealing data and market data into one governed place on **Azure Databricks**.
-It cleans and quality-checks them, and publishes business-ready tables for **Power BI** and a
-**marketing mix model** ([Adstock](https://github.com/AlexxAnthony/adstock)).
+It cleans and quality-checks them, and publishes business-ready tables for a **Databricks AI/BI
+dashboard**, **Power BI** and a **marketing mix model** ([Adstock](https://github.com/AlexxAnthony/adstock)).
 
 > **Data note:** the firm (Harbourlight Investments) and all data are synthetic, produced by a
 > simulator in this repo. Real marketing and client data can't be published. The simulator is
@@ -14,7 +14,7 @@ It cleans and quality-checks them, and publishes business-ready tables for **Pow
 > and it records the true channel effects so the analysis can be checked against a known answer.
 
 `Python` `PySpark` `Azure Databricks` `Delta Lake` `Unity Catalog` `Auto Loader` `ADLS Gen2`
-`Databricks Asset Bundles` `GitHub Actions` `Power BI` `pytest`
+`Databricks Asset Bundles` `Databricks AI/BI` `GitHub Actions` `Power BI` `pytest`
 
 ---
 
@@ -44,6 +44,40 @@ uncalibrated, it also over-credited marketing (66% of subscriptions vs a true 32
 rise in ISA season exactly when adviser demand does. Adding simulated lift tests on the two channels
 it couldn't separate (LinkedIn and Google, spend correlation 0.92) brought that to 37%, cut Google's
 ROI error from +220% to +2%, and nearly halved the average error, against 103% for last-touch.
+
+## Running on Azure Databricks
+
+Deployed with the Asset Bundle to an Azure Databricks workspace (Unity Catalog on ADLS Gen2, serverless jobs).
+The two-year backfill runs in **14 minutes**; the daily job adds one new day of files in **5 minutes**,
+processing only the new rows. Every row count and quality metric in the cloud matches the local run exactly.
+
+**Dashboard** (Databricks AI/BI, built on the gold tables):
+
+![Fund marketing performance dashboard](docs/img/dashboard.png)
+
+ISA season is visible on both charts: adviser inflows peak in February to April, and so does media spend.
+That overlap is what makes the MMM hard (see below).
+
+![Share of inflows by attribution model](docs/img/dashboard_attribution.png)
+
+Email takes 31% of the credit under last touch but 22% under first touch; LinkedIn shows the reverse.
+Same data, different answer depending on the rule, which is why the rules can't be trusted on their own.
+
+**Lineage**, captured automatically by Unity Catalog: five silver tables feed `gold.mmm_weekly`.
+
+![Unity Catalog lineage for gold.mmm_weekly](docs/img/lineage.png)
+
+**Data quality log** (`ops.dq_results`), one row per rule per run:
+
+![Data quality results](docs/img/dq_results.png)
+
+<details>
+<summary>More screenshots: attribution table and modelling table in the SQL editor</summary>
+
+![Attribution by model](docs/img/attribution.png)
+![gold.mmm_weekly](docs/img/mmm_weekly.png)
+
+</details>
 
 ## Architecture
 
@@ -93,7 +127,7 @@ the last watermark, deduplicates on the business key and `MERGE`s into Delta. Al
 | `channel_daily` | day × channel | Spend, traffic, conversions, cost per conversion |
 | `email_campaign_performance` | send | Open/click/unsubscribe rates, inflows from advisers who clicked |
 | `fund_flows_daily` | day × fund | Gross and net flows |
-| `mmm_weekly` | week | **Modelling table:** spend per channel, email volume, subscriptions, market return, ISA/Christmas flags |
+| `mmm_weekly` | week | **Modelling table:** spend per channel, email volume, subscriptions, market return, ISA/Christmas flags, `days_in_week` so the unfinished current week can be dropped |
 | `funnel_monthly` | month × adviser segment | Emailed → clicked → visited → converted → invested |
 | `attribution` | model × channel | First-touch, last-touch, linear (30-day lookback) |
 | `contact_engagement` | adviser | Hot / Warm / Cold / Dormant tiers for sales follow-up |
@@ -151,6 +185,9 @@ databricks bundle run inflow_daily      # one new day of files, processed increm
 - **Full rebuild for gold and small dimensions.** At this size it's cheap and always consistent;
   the incremental complexity lives where volume does (bronze/silver).
 - **Quarantine, don't drop.** Every rejected row is kept with a reason so it can be fixed and replayed.
+- **Flag the unfinished week.** After a daily run the newest week holds one or two days, so its totals
+  look like a collapse. `mmm_weekly` carries `days_in_week` and `is_complete_week` so a model never
+  mistakes a partial week for a bad one.
 
 ## Limitations and next steps
 
@@ -175,5 +212,5 @@ resources/inflow_jobs.yml    job definitions (Asset Bundle)
 databricks.yml               bundle config + targets
 scripts/run_local.py         local end-to-end run
 tests/                       pytest suite
-docs/                        Azure setup, Power BI guide
+docs/                        Azure setup, Power BI guide, screenshots (docs/img)
 ```
